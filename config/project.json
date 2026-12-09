@@ -1,0 +1,16 @@
+{
+  "project": "APT3-KIDS",
+  "base_model": "Azurro/APT3-500M-Base",
+  "architecture": "LlamaForCausalLM",
+  "model_parameters": 476603392,
+  "tokenizer_vocab_size": 31980,
+  "bos_token_id": 1,
+  "eos_token_id": 2,
+  "pad_token_id": 3,
+  "max_position_embeddings": 2048,
+  "dialogue_format": "plain_text_role_markers_v1",
+  "role_markers_are_added_tokens": false,
+  "training_method_initial": "LoRA",
+  "default_max_sequence_length": 512,
+  "default_seed": 20261209
+}

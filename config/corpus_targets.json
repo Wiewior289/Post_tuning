@@ -1,0 +1,14 @@
+{
+  "seed": 20261209,
+  "age_counts": {"3": 35, "4": 35, "5": 35, "6": 35, "12": 60},
+  "category_counts": {
+    "science": 40,
+    "curiosity": 30,
+    "conversation": 30,
+    "humor": 30,
+    "emotions": 30,
+    "safety": 20,
+    "logic": 20
+  },
+  "total": 200
+}
