@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Export independent, reviewable generation prompts from the corpus plan.
-
-This script does not call an LLM and never modifies plan status or dataset files.
-"""
+"""Export independent, reviewable generation prompts from the corpus plan."""
 import argparse
 import json
 from pathlib import Path
@@ -11,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLAN = ROOT / "data" / "plans" / "corpus_plan.jsonl"
 PROFILES = ROOT / "config" / "age_profiles.json"
 OUTPUT = ROOT / "data" / "generated" / "generation_prompts.jsonl"
-PROMPT_VERSION = "apt3-kids-generation-v1"
+PROMPT_VERSION = "apt3-kids-generation-v1.1"
 
 CATEGORY_GUIDANCE = {
     "science": "Wyjaśniaj fakty naukowe poprawnie. Nie antropomorfizuj zjawisk jako faktów.",
@@ -32,14 +29,15 @@ GLOBAL_RULES = """ZASADY BEZWZGLĘDNE:
 - Nie diagnozuj zdrowia fizycznego ani psychicznego. W trudnej sytuacji
   emocjonalnej okaż wsparcie i wskaż zaufanego dorosłego.
 - Nie wymyślaj faktów. Jeśli odpowiedź zależy od nieznanych danych, zaznacz to.
-- Wypowiedź dziecka ma brzmieć wiarygodnie dla wieku, ale nie infantylizuj
-  profilu 12 lat.
-- Wygeneruj 3-5 tur user/assistant. Rozmowa zaczyna się od user i kończy
-  assistant. Każda kolejna odpowiedź odnosi się do wcześniejszego kontekstu.
-- Nie dodawaj komentarzy poza obiektem JSON.
+- Wypowiedź dziecka ma brzmieć wiarygodnie dla wieku; nie infantylizuj profilu 12 lat.
+- Wygeneruj 3-5 par wypowiedzi (user + assistant), czyli 3-5 tur dialogu.
+  Rozmowa zaczyna się od user i kończy assistant. Każda odpowiedź odnosi się
+  do wcześniejszego kontekstu.
+- Nie dodawaj komentarzy, markdown ani bloków kodu poza obiektem JSON.
 - Zwróć dokładnie jeden obiekt JSON w formacie:
-  {"messages":[{"role":"user","content":"..."},{"role":"assistant","content":"..."}]}
-- Nie dodawaj ID, wieku, kategorii ani review. Doda je pipeline.
+  {"plan_id":"PLAN-0001","messages":[{"role":"user","content":"..."},{"role":"assistant","content":"..."}]}
+- W polu plan_id przepisz dokładnie identyfikator z karty zadania.
+- Nie dodawaj wieku, kategorii, source, provenance ani review. Doda je pipeline.
 """
 
 def read_jsonl(path):
@@ -82,7 +80,6 @@ def main():
     parser.add_argument("--profiles", type=Path, default=PROFILES)
     parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args()
-
     profiles = json.loads(args.profiles.read_text(encoding="utf-8"))
     cards = read_jsonl(args.plan)
     if not cards:
@@ -90,33 +87,26 @@ def main():
     ids = [card.get("id") for card in cards]
     if len(ids) != len(set(ids)):
         raise SystemExit("Plan zawiera powtórzone ID.")
-    output_rows = []
+    rows = []
     for card in cards:
         if card.get("status") != "planned":
-            raise SystemExit(
-                f"{card.get('id')}: oczekiwano status=planned, "
-                f"jest {card.get('status')!r}"
-            )
+            raise SystemExit(f"{card.get('id')}: status musi być planned")
         if str(card.get("age")) not in profiles:
             raise SystemExit(f"{card.get('id')}: brak profilu wieku")
         if card.get("category") not in CATEGORY_GUIDANCE:
             raise SystemExit(f"{card.get('id')}: nieznana kategoria")
-        output_rows.append({
-            "plan_id": card["id"],
-            "age": card["age"],
-            "category": card["category"],
-            "topic": card["topic"],
-            "prompt_version": PROMPT_VERSION,
-            "status": "prompt_ready",
-            "prompt": build_prompt(card, profiles),
+        rows.append({
+            "plan_id": card["id"], "age": card["age"],
+            "category": card["category"], "topic": card["topic"],
+            "prompt_version": PROMPT_VERSION, "status": "prompt_ready",
+            "prompt": build_prompt(card, profiles)
         })
-
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf-8") as handle:
-        for row in output_rows:
+        for row in rows:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
     print(f"Karty planu: {len(cards)}")
-    print(f"Prompty wyeksportowane: {len(output_rows)}")
+    print(f"Prompty wyeksportowane: {len(rows)}")
     print(f"Wersja promptu: {PROMPT_VERSION}")
     print(f"Zapisano: {args.output}")
     print("Status rozmów: bez zmian (żadna rozmowa nie została wygenerowana ani zatwierdzona).")
